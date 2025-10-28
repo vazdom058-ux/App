@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8">
+  <title>Calculadora de Precios - SURTIDO</title>
+  <!-- jsPDF y autoTable desde CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 10px;
+      background-color: #f9f9f9;
+    }
+    .container {
+      max-width: 1000px;
+      margin: 0 auto;
+      background-color: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+    }
+    h2, h3 {
+      font-size: 1.3em;
+      margin-top: 20px;
+      color: #2c3e50;
+    }
+    .buscador, .descuento, .vendedor {
+      margin-top: 10px;
+      padding: 10px;
+      background-color: #f8f9fa;
+      border-radius: 4px;
+    }
+    .vendedor {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .vendedor label {
+      font-weight: bold;
+    }
+    .vendedor select {
+      padding: 6px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-size: 1em;
+    }
+    table {
+      border-collapse: collapse;
+      width: 100%;
+      margin-top: 10px;
+    }
+    th, td {
+      padding: 8px;
+      text-align: left;
+      border-bottom: 1px solid #ddd;
+      white-space: nowrap;
+    }
+    th {
+      background-color: #3498db;
+      color: white;
+    }
+    input[type="number"], select {
+      width: 80px;
+      padding: 4px;
+      font-size: 1em;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+    .total {
+      margin-top: 20px;
+      font-size: 1.2em;
+      font-weight: bold;
+      padding: 10px;
+      background-color: #eaf7ff;
+      border-radius: 4px;
+      border-left: 4px solid #3498db;
+    }
+    .eliminar-btn {
+      color: #e74c3c;
+      cursor: pointer;
+      margin-left: 10px;
+      font-size: 1.2em;
+    }
+    .eliminar-btn:hover {
+      color: #c0392b;
+    }
+    .table-container {
+      overflow-x: auto;
+      margin: 10px 0;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+    }
+    button {
+      padding: 8px 16px;
+      background-color: #3498db;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 1em;
+      margin: 5px;
+    }
+    button:hover {
+      background-color: #2980b9;
+    }
+    .botones {
+      margin-top: 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 20px;
+      padding-bottom: 10px;
+      border-bottom: 2px solid #3498db;
+    }
+    .header h1 {
+      color: #2c3e50;
+      margin: 0;
+    }
+    .vendedor-info {
+      background-color: #eaf7ff;
+      padding: 8px 12px;
+      border-radius: 4px;
+      font-weight: bold;
+      color: #2980b9;
+    }
+    .resumen-ventas {
+      margin-top: 20px;
+      padding: 15px;
+      background-color: #e8f4fc;
+      border-radius: 4px;
+      border-left: 4px solid #3498db;
+    }
+    .resumen-ventas h3 {
+      margin-top: 0;
+      color: #2c3e50;
+    }
+    .venta-item {
+      padding: 8px 0;
+      border-bottom: 1px solid #d6eaf8;
+    }
+    .venta-item:last-child {
+      border-bottom: none;
+    }
+    .venta-detalle {
+      display: flex;
+      justify-content: space-between;
+    }
+    .venta-productos {
+      margin-left: 20px;
+      font-size: 0.9em;
+      color: #555;
+    }
+    .venta-productos ul {
+      margin: 5px 0;
+      padding-left: 20px;
+    }
+    .venta-productos li {
+      margin: 3px 0;
+    }
+    @media (max-width: 600px) {
+      .container {
+        padding: 10px;
+      }
+      input[type="number"], select {
+        width: 100%;
+        margin-bottom: 6px;
+      }
+      button {
+        width: 100%;
+        margin-bottom: 6px;
+      }
+      .descuento input, .vendedor select {
+        width: 100%;
+      }
+      .header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+      }
+      .vendedor {
+        width: 100%;
+      }
+      .botones {
+        flex-direction: column;
+      }
+      .venta-detalle {
+        flex-direction: column;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <h1>Calculadora de Precios - SURTIDO</h1>
+      <div class="vendedor-info">Vendedor: <span id="vendedor-seleccionado">No seleccionado</span></div>
+    </div>
+    
+    <!-- Selector de vendedor -->
+    <div class="vendedor">
+      <label for="vendedor">Seleccionar Vendedor:</label>
+      <select id="vendedor" onchange="seleccionarVendedor()">
+        <option value="">-- Seleccionar --</option>
+        <option value="Erick">Erick</option>
+        <option value="Yuver">Yuver</option>
+        <option value="Richard">Richard</option>
+        <option value="Eduardo">Eduardo</option>
+        <option value="Carlos">Carlos</option>
+      </select>
+    </div>
+    
+    <!-- Campo de búsqueda -->
+    <div class="buscador">
+      <label for="buscador">Buscar Producto:</label>
+      <input type="text" id="buscador" placeholder="Buscar producto..." oninput="filtrarProductos()">
+    </div>
+    
+    <!-- Tabla de catálogo de productos -->
+    <h3>Catálogo de Productos</h3>
+    <div class="table-container">
+      <table id="tabla-catalogo">
+        <thead>
+          <tr>
+            <th>Cantidad</th>
+            <th>Producto</th>
+            <th>Tipo</th>
+            <th>Precio</th>
+          </tr>
+        </thead>
+        <tbody id="catalogo-body"></tbody>
+      </table>
+    </div>
+    
+    <!-- Campo de descuento -->
+    <div class="descuento">
+      <label for="valor-descuento">Descuento ($):</label>
+      <input type="number" id="valor-descuento" min="0" value="0" oninput="calcularTotal()">
+    </div>
+    
+    <!-- Tabla de productos seleccionados -->
+    <h3>Productos Seleccionados (Nota)</h3>
+    <div class="table-container">
+      <table id="tabla-nota">
+        <thead>
+          <tr>
+            <th>Cantidad</th>
+            <th>Producto</th>
+            <th>Tipo</th>
+            <th>Precio</th>
+            <th>Total</th>
+            <th>Acción</th>
+          </tr>
+        </thead>
+        <tbody id="nota-body"></tbody>
+      </table>
+    </div>
+    
+    <!-- Totales -->
+    <div class="total">Total General: $<span id="total-general">0.00</span></div>
+    <div class="total">Descuento Aplicado: $<span id="descuento-aplicado">0.00</span></div>
+    <div class="total">Total Final: $<span id="total-final">0.00</span></div>
+    
+    <!-- Botones -->
+    <div class="botones">
+      <button onclick="limpiarHistorial()">Limpiar Historial</button>
+      <button onclick="agregarVenta()">Agregar Venta</button>
+      <button onclick="generarReporte()" class="whatsapp-btn">
+        <span class="whatsapp-icon">📄</span> Generar Reporte PDF
+      </button>
+    </div>
+    
+    <!-- Resumen de ventas diarias -->
+    <div class="resumen-ventas">
+      <h3>Ventas del Día</h3>
+      <div id="ventas-diarias"></div>
+    </div>
+  </div>
+
+  <script>
+    const productos = [
+      // QUESOS
+      { nombre: "QUESO FRESCO", precio: 23.00, unidad: "unidad", pieza: null, editable: false, categoria: "queso" },
+      { nombre: "QUESO FRESCO GRANDE", precio: 92.00, unidad: "unidad", pieza: null, editable: false, categoria: "queso" },
+      { nombre: "QUESO AMARILLO CAJA $8.5", precio: 97.00, unidad: "unidad", pieza: null, editable: false, categoria: "queso" },
+      { nombre: "QUESO SECO ENTERO", precio: 39.00, unidad: "unidad", pieza: null, editable: false, categoria: "queso" },
+      { nombre: "QUESO PANTE", precio: 20.00, unidad: "unidad", pieza: null, editable: false, categoria: "queso" },
+      { nombre: "QUESILLO EN (5b)", precio: 19.40, unidad: "unidad", pieza: null, editable: false, categoria: "queso" },
+      { nombre: "QUESILLO MEDIO", precio: 48.50, unidad: "unidad", pieza: null, editable: false, categoria: "queso" },
+      { nombre: "QUESILLO KILO CAMPERLAC", precio: 97.00, unidad: "unidad", pieza: null, editable: false, categoria: "queso" },
+      { nombre: "QUESILLO KILO YESENIA", precio: 98.00, unidad: "unidad", pieza: null, editable: false, categoria: "queso" },
+      {
+        nombre: "QUESO BOTANERO PARTIDO",
+        precio: 90.00,
+        unidad: "entero",
+        pieza10: 9.00,
+        pieza12: 7.50,
+        editable: true,
+        categoria: "queso"
+      },
+      {
+        nombre: "QUESO ENCHILADO PARTIDO",
+        precio: 90.00,
+        unidad: "entero",
+        pieza10: 9.00,
+        pieza12: 7.50,
+        editable: true,
+        categoria: "queso"
+      },
+      // CREMAS Y OTROS LACTEOS
+      { nombre: "DOBLECREMA PURO 10", precio: 90.00, unidad: "entero", pieza: 9.00, editable: true, categoria: "crema" },
+      { nombre: "DOBLECREMA PURO 12", precio: 90.00, unidad: "entero", pieza: 7.50, editable: true, categoria: "crema" },
+      { nombre: "MAIZ PAZOLERO", precio: 28.00, unidad: "unidad", pieza: null, editable: false, categoria: "crema" },
+      { nombre: "CREMA DE 1ª 8 BOL", precio: 47.00, unidad: "unidad", pieza: null, editable: false, categoria: "crema" },
+      { nombre: "CREMA 1ª 4TO", precio: 47.00, unidad: "unidad", pieza: null, editable: false, categoria: "crema" },
+      { nombre: "CREMA DE 2DA 8 BOL", precio: 26.00, unidad: "unidad", pieza: null, editable: false, categoria: "crema" },
+      { nombre: "CREMA DE 2DA 4TO", precio: 26.00, unidad: "unidad", pieza: null, editable: false, categoria: "crema" },
+      { nombre: "CREMA MEZCLADA 8 BOL", precio: 34.00, unidad: "unidad", pieza: null, editable: false, categoria: "crema" },
+      { nombre: "MANTEQUILLA ROJO", precio: 55.00, unidad: "unidad", pieza: null, editable: false, categoria: "crema" },
+      // PAN
+      { nombre: "BOLILLOS", precio: 3.00, unidad: "pieza", pieza: null, editable: false, categoria: "pan" },
+      { nombre: "PAN DULCE BOLSA", precio: 15.00, unidad: "pieza", pieza: null, editable: false, categoria: "pan" },
+      { nombre: "POLVORON", precio: 15.00, unidad: "pieza", pieza: null, editable: false, categoria: "pan" },
+      { nombre: "MINI PANQUE", precio: 15.00, unidad: "pieza", pieza: null, editable: false, categoria: "pan" },
+      { nombre: "MANTECADAS", precio: 20.00, unidad: "pieza", pieza: null, editable: false, categoria: "pan" },
+      { nombre: "PANQUE VARIOS", precio: 30.00, unidad: "unidad", pieza: null, editable: false, categoria: "pan" },
+      // PLATANITOS
+      { nombre: "PLATANITOS SAL", precio: 15.00, unidad: "pieza", pieza: null, editable: false, categoria: "platanitos" },
+      { nombre: "PLATANITOS QUESO", precio: 15.00, unidad: "pieza", pieza: null, editable: false, categoria: "platanitos" },
+      { nombre: "PLATANITOS ENCHILADOS", precio: 15.00, unidad: "pieza", pieza: null, editable: false, categoria: "platanitos" },
+      { nombre: "PLATANITOS DULCES", precio: 15.00, unidad: "pieza", pieza: null, editable: false, categoria: "platanitos" },
+      // CARNES FRÍAS
+      { nombre: "TOCINO", precio: 144.00, unidad: "unidad", pieza: null, editable: false, categoria: "carne fria" },
+      { nombre: "CHICHARRON", precio: 25.00, unidad: "unidad", pieza: null, editable: false, categoria: "carne fria" },
+      { nombre: "CHULETA PUERCO KG", precio: 150.00, unidad: "kg", pieza: 75.00, editable: true, categoria: "carne fria" },
+      { nombre: "CHULETA DE PAVO", precio: 90.00, unidad: "unidad", pieza: null, editable: false, categoria: "carne fria" },
+      { nombre: "CHORIZO CASERO", precio: 95.00, unidad: "unidad", pieza: null, editable: false, categoria: "carne fria" },
+      { nombre: "CHORIZO ESPAÑOL", precio: 93.00, unidad: "unidad", pieza: null, editable: false, categoria: "carne fria" },
+      { nombre: "JAMON 200GR", precio: 53.00, unidad: "unidad", pieza: null, editable: false, categoria: "carne fria" },
+      { nombre: "SALCHICHA DUBY", precio: 18.50, unidad: "pieza", pieza: null, editable: false, categoria: "carne fria" },
+      { nombre: "SALCHICHA SAN MILLAN", precio: 89.00, unidad: "unidad", pieza: null, editable: false, categoria: "carne fria" },
+      { nombre: "MAYONESA 3.4 KG", precio: 294.00, unidad: "unidad", pieza: null, editable: false, categoria: "carne fria" },
+      { nombre: "CAPSUP DE 4 KG", precio: 95.00, unidad: "unidad", pieza: null, editable: false, categoria: "carne fria" }
+    ];
+    
+    const catalogoBody = document.getElementById("catalogo-body");
+    const notaBody = document.getElementById("nota-body");
+    const totalGeneral = document.getElementById("total-general");
+    const descuentoAplicado = document.getElementById("descuento-aplicado");
+    const totalFinal = document.getElementById("total-final");
+    let nota = [];
+    
+    // Inicializar ventas diarias desde localStorage
+    function inicializarVentasDiarias() {
+      const hoy = new Date().toDateString();
+      const ventasGuardadas = localStorage.getItem('ventasDiarias');
+      
+      if (ventasGuardadas) {
+        const ventas = JSON.parse(ventasGuardadas);
+        const ventasDelDia = ventas.filter(v => new Date(v.fecha).toDateString() === hoy);
+        localStorage.setItem('ventasDiarias', JSON.stringify(ventasDelDia));
+      } else {
+        localStorage.setItem('ventasDiarias', JSON.stringify([]));
+      }
+      mostrarVentasDiarias();
+    }
+    
+    function obtenerVentasDiarias() {
+      const ventasGuardadas = localStorage.getItem('ventasDiarias');
+      return ventasGuardadas ? JSON.parse(ventasGuardadas) : [];
+    }
+    
+    function guardarVenta() {
+      const vendedor = document.getElementById("vendedor").value;
+      if (!vendedor) {
+        alert("Por favor, selecciona un vendedor antes de guardar la venta.");
+        return;
+      }
+      if (nota.length === 0) {
+        alert("No hay productos en la nota para guardar la venta.");
+        return;
+      }
+      
+      const ahora = new Date();
+      const fecha = ahora.toLocaleDateString('es-ES', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit'
+      });
+      
+      let totalVendido = 0;
+      nota.forEach(item => {
+        totalVendido += item.cantidad * item.precio;
+      });
+      
+      const descuento = parseFloat(document.getElementById("valor-descuento").value) || 0;
+      const totalFinal = Math.max(0, totalVendido - descuento);
+      
+      const venta = {
+        fecha: fecha,
+        vendedor: vendedor,
+        totalVendido: totalVendido,
+        descuento: descuento,
+        totalFinal: totalFinal,
+        productos: [...nota]
+      };
+      
+      const ventas = obtenerVentasDiarias();
+      ventas.push(venta);
+      localStorage.setItem('ventasDiarias', JSON.stringify(ventas));
+      
+      limpiarHistorial();
+      mostrarVentasDiarias();
+      alert("Venta guardada exitosamente.");
+    }
+    
+    function mostrarVentasDiarias() {
+      const ventas = obtenerVentasDiarias();
+      const contenedor = document.getElementById("ventas-diarias");
+      
+      if (ventas.length === 0) {
+        contenedor.innerHTML = "<p>No hay ventas registradas hoy.</p>";
+        return;
+      }
+      
+      contenedor.innerHTML = "";
+      ventas.forEach((venta, index) => {
+        const ventaDiv = document.createElement("div");
+        ventaDiv.className = "venta-item";
+        ventaDiv.innerHTML = `
+          <div class="venta-detalle">
+            <strong>${venta.fecha} - ${venta.vendedor}</strong>
+            <span>Total: $${venta.totalFinal.toFixed(2)}</span>
+          </div>
+          <div class="venta-productos">
+            <ul>
+              ${venta.productos.map(p => 
+                `<li>${p.nombre} (${p.tipo}): ${p.cantidad} x $${p.precio.toFixed(2)} = $${(p.cantidad * p.precio).toFixed(2)}</li>`
+              ).join('')}
+            </ul>
+          </div>
+        `;
+        contenedor.appendChild(ventaDiv);
+      });
+    }
+    
+    // ✅ NUEVA FUNCIÓN: Generar PDF
+    function generarReporte() {
+      const ventas = obtenerVentasDiarias();
+
+      if (ventas.length === 0) {
+        alert("No hay ventas registradas hoy para generar un reporte.");
+        return;
+      }
+
+      let totalVendidoDia = 0;
+      let totalDescuentoDia = 0;
+      let totalFinalDia = 0;
+
+      ventas.forEach(venta => {
+        totalVendidoDia += venta.totalVendido;
+        totalDescuentoDia += venta.descuento;
+        totalFinalDia += venta.totalFinal;
+      });
+
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF();
+
+      // Título
+      doc.setFontSize(18);
+      doc.text("REPORTE DE VENTAS DEL DÍA", 14, 20);
+      doc.setFontSize(12);
+      doc.text(`Fecha: ${new Date().toLocaleDateString('es-ES')}`, 14, 30);
+
+      // Resumen
+      doc.setFontSize(14);
+      doc.text("Resumen del Día", 14, 45);
+      doc.setFontSize(11);
+      doc.text(`Total Vendido: $${totalVendidoDia.toFixed(2)}`, 14, 55);
+      doc.text(`Total Descuento: $${totalDescuentoDia.toFixed(2)}`, 14, 62);
+      doc.text(`Total Final: $${totalFinalDia.toFixed(2)}`, 14, 69);
+      doc.text(`Número de Ventas: ${ventas.length}`, 14, 76);
+
+      let yPosition = 85;
+      ventas.forEach((venta, index) => {
+        if (yPosition > 270) {
+          doc.addPage();
+          yPosition = 20;
+        }
+
+        doc.setFontSize(12);
+        doc.text(`Venta ${index + 1}: ${venta.fecha} - Vendedor: ${venta.vendedor}`, 14, yPosition);
+        yPosition += 8;
+
+        const tablaProductos = venta.productos.map(p => [
+          p.nombre,
+          p.tipo,
+          p.cantidad.toString(),
+          `$${p.precio.toFixed(2)}`,
+          `$${(p.cantidad * p.precio).toFixed(2)}`
+        ]);
+
+        doc.autoTable({
+          head: [['Producto', 'Tipo', 'Cant.', 'Precio', 'Subtotal']],
+          body: tablaProductos,
+          startY: yPosition,
+          theme: 'grid',
+          styles: { fontSize: 9 },
+          headStyles: { fillColor: [52, 152, 219] },
+          margin: { left: 14, right: 14 }
+        });
+
+        yPosition = doc.lastAutoTable.finalY + 8;
+        doc.setFontSize(11);
+        doc.text(`Total Venta: $${venta.totalFinal.toFixed(2)}`, 14, yPosition);
+        yPosition += 10;
+      });
+
+      doc.save(`Reporte_Ventas_${new Date().toISOString().slice(0,10)}.pdf`);
+    }
+
+    function renderizarCatalogo(filtro = "") {
+      catalogoBody.innerHTML = "";
+      const categorias = [
+        { key: "queso", nombre: "Quesos" },
+        { key: "crema", nombre: "Cremas" },
+        { key: "pan", nombre: "Pan" },
+        { key: "platanitos", nombre: "Platanitos" },
+        { key: "carne fria", nombre: "Carnes Frías" }
+      ];
+      categorias.forEach(categoria => {
+        const productosFiltrados = productos
+          .filter(p => p.categoria === categoria.key)
+          .filter(p => p.nombre.toLowerCase().includes(filtro.toLowerCase()));
+        if (productosFiltrados.length > 0) {
+          catalogoBody.innerHTML += `<tr><th colspan="4" style="text-align:center; background:#f2f2f2;"><strong>${categoria.nombre}</strong></th></tr>`;
+        }
+        productosFiltrados.forEach(p => {
+          const idSafe = p.nombre.replace(/\s+/g, '_');
+          if (p.nombre === "QUESO BOTANERO PARTIDO" || p.nombre === "QUESO ENCHILADO PARTIDO") {
+            catalogoBody.innerHTML += `
+              <tr>
+                <td><input type="number" min="0" value="0" id="cantidad-${idSafe}" onchange="agregarONuevo('${p.nombre}')"></td>
+                <td>${p.nombre}</td>
+                <td>
+                  <select id="tipo-${idSafe}" onchange="actualizarPrecio('${p.nombre}')">
+                    <option value="entero">entero</option>
+                    <option value="pieza10">pieza 10</option>
+                    <option value="pieza12">pieza 12</option>
+                  </select>
+                </td>
+                <td>$<span id="precio-${idSafe}">${p.precio.toFixed(2)}</span></td>
+              </tr>
+            `;
+          } else if (p.editable) {
+            const tienePieza = p.pieza !== null;
+            catalogoBody.innerHTML += `
+              <tr>
+                <td><input type="number" min="0" value="0" id="cantidad-${idSafe}" onchange="agregarONuevo('${p.nombre}')"></td>
+                <td>${p.nombre}</td>
+                <td>
+                  <select id="tipo-${idSafe}" onchange="actualizarPrecio('${p.nombre}')">
+                    <option value="unidad">${p.unidad}</option>
+                    ${tienePieza ? `<option value="pieza">pieza</option>` : ''}
+                  </select>
+                </td>
+                <td>$<span id="precio-${idSafe}">${p.precio.toFixed(2)}</span></td>
+              </tr>
+            `;
+          } else {
+            catalogoBody.innerHTML += `
+              <tr>
+                <td><input type="number" min="0" value="0" id="cantidad-${idSafe}" onchange="agregarONuevo('${p.nombre}')"></td>
+                <td>${p.nombre}</td>
+                <td>${p.unidad}</td>
+                <td>$${p.precio.toFixed(2)}</td>
+              </tr>
+            `;
+          }
+        });
+      });
+    }
+    
+    function actualizarPrecio(nombre) {
+      const producto = productos.find(p => p.nombre === nombre);
+      const idSafe = nombre.replace(/\s+/g, '_');
+      const tipo = document.getElementById(`tipo-${idSafe}`).value;
+      const precioSpan = document.getElementById(`precio-${idSafe}`);
+      if (producto.nombre === "QUESO BOTANERO PARTIDO" || producto.nombre === "QUESO ENCHILADO PARTIDO") {
+        if (tipo === "pieza10") {
+          precioSpan.textContent = producto.pieza10.toFixed(2);
+        } else if (tipo === "pieza12") {
+          precioSpan.textContent = producto.pieza12.toFixed(2);
+        } else {
+          precioSpan.textContent = producto.precio.toFixed(2);
+        }
+      } else if (producto.editable) {
+        precioSpan.textContent = (tipo === "pieza" && producto.pieza) ? producto.pieza.toFixed(2) : producto.precio.toFixed(2);
+      }
+    }
+    
+    function agregarONuevo(nombre) {
+      const producto = productos.find(p => p.nombre === nombre);
+      const idSafe = nombre.replace(/\s+/g, '_');
+      const tipo = document.getElementById(`tipo-${idSafe}`)?.value || "unidad";
+      const cantidad = parseFloat(document.getElementById(`cantidad-${idSafe}`).value) || 0;
+      let precioFinal = producto.precio;
+      if (producto.nombre === "QUESO BOTANERO PARTIDO" || producto.nombre === "QUESO ENCHILADO PARTIDO") {
+        if (tipo === "pieza10") {
+          precioFinal = producto.pieza10;
+        } else if (tipo === "pieza12") {
+          precioFinal = producto.pieza12;
+        }
+      } else if (producto.editable) {
+        precioFinal = (tipo === "pieza" && producto.pieza) ? producto.pieza : producto.precio;
+      }
+      if (cantidad <= 0) {
+        const index = nota.findIndex(item => item.nombre === nombre && item.tipo === tipo);
+        if (index > -1) {
+          nota.splice(index, 1);
+        }
+      } else {
+        const index = nota.findIndex(item => item.nombre === nombre && item.tipo === tipo);
+        if (index > -1) {
+          nota[index].cantidad = cantidad;
+          nota[index].precio = precioFinal;
+        } else {
+          nota.push({ nombre, tipo, precio: precioFinal, cantidad });
+        }
+      }
+      renderizarNota();
+    }
+    
+    function renderizarNota() {
+      notaBody.innerHTML = "";
+      let total = 0;
+      nota.forEach((item, index) => {
+        const subtotal = item.cantidad * item.precio;
+        total += subtotal;
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><input type="number" min="0" value="${item.cantidad}" onchange="editarCantidad(${index}, this.value)"></td>
+          <td>${item.nombre}</td>
+          <td>${item.tipo}</td>
+          <td>$${item.precio.toFixed(2)}</td>
+          <td>$${subtotal.toFixed(2)}</td>
+          <td><span class="eliminar-btn" onclick="eliminarProducto(${index})">❌</span></td>
+        `;
+        notaBody.appendChild(tr);
+      });
+      calcularTotal();
+    }
+    
+    function calcularTotal() {
+      let total = 0;
+      nota.forEach(item => {
+        total += item.cantidad * item.precio;
+      });
+      const valorDescuento = parseFloat(document.getElementById("valor-descuento").value) || 0;
+      const totalFinalCalculado = Math.max(0, total - valorDescuento);
+      totalGeneral.textContent = total.toFixed(2);
+      descuentoAplicado.textContent = valorDescuento.toFixed(2);
+      totalFinal.textContent = totalFinalCalculado.toFixed(2);
+    }
+    
+    function editarCantidad(index, nuevaCantidad) {
+      nota[index].cantidad = parseFloat(nuevaCantidad) || 0;
+      if (nota[index].cantidad <= 0) {
+        nota.splice(index, 1);
+      }
+      renderizarNota();
+    }
+    
+    function eliminarProducto(index) {
+      nota.splice(index, 1);
+      renderizarNota();
+    }
+    
+    function filtrarProductos() {
+      const texto = document.getElementById("buscador").value;
+      renderizarCatalogo(texto);
+    }
+    
+    function limpiarHistorial() {
+      nota = [];
+      document.getElementById("valor-descuento").value = 0;
+      productos.forEach(p => {
+        const idSafe = p.nombre.replace(/\s+/g, '_');
+        const input = document.getElementById(`cantidad-${idSafe}`);
+        if (input) input.value = "0";
+      });
+      renderizarNota();
+    }
+    
+    function seleccionarVendedor() {
+      const vendedor = document.getElementById("vendedor").value;
+      document.getElementById("vendedor-seleccionado").textContent = vendedor || "No seleccionado";
+    }
+    
+    function agregarVenta() {
+      guardarVenta();
+    }
+    
+    // Inicializar
+    inicializarVentasDiarias();
+    renderizarCatalogo();
+    renderizarNota();
+  </script>
+</body>
+</html>
